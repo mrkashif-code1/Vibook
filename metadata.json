@@ -1,0 +1,6 @@
+{
+  "name": "VIBOOK",
+  "description": "Connect, Share, Discover — A modern social networking platform with real-time feeds, stories, messaging, friend connections, and community moderation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,97 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.email == 'kashifbhatti786786000@gmail.com';
+    }
+
+    function isValidImage() {
+      return request.resource.contentType.matches('image/(jpeg|png|webp|gif)')
+        && request.resource.size <= 5 * 1024 * 1024;
+    }
+
+    function isValidVideo() {
+      return request.resource.contentType.matches('video/(mp4|webm|quicktime)')
+        && request.resource.size <= 25 * 1024 * 1024;
+    }
+
+    function isValidAudio() {
+      return request.resource.contentType.matches('audio/(webm|ogg|mp4|mpeg|wav|aac|x-m4a).*')
+        && request.resource.size <= 10 * 1024 * 1024;
+    }
+
+    function isValidVerificationDoc() {
+      return (request.resource.contentType.matches('image/(jpeg|png|webp)') || request.resource.contentType == 'application/pdf')
+        && request.resource.size <= 8 * 1024 * 1024;
+    }
+
+    // Profile avatars & covers: only owner can upload/replace
+    match /users/{userId}/{allPaths=**} {
+      allow read: if request.auth != null;
+      allow write: if isSignedIn() && request.auth.uid == userId && isValidImage();
+    }
+
+    // Post photos & videos: only authenticated author path
+    match /posts/{userId}/{allPaths=**} {
+      allow read: if request.auth != null;
+      allow write: if isSignedIn() && request.auth.uid == userId && (isValidImage() || isValidVideo());
+    }
+
+    // Story & Highlight cover photos
+    match /stories/{userId}/{allPaths=**} {
+      allow read: if request.auth != null;
+      allow write: if isSignedIn() && request.auth.uid == userId && isValidImage();
+    }
+
+    match /highlights/{userId}/{allPaths=**} {
+      allow read: if request.auth != null;
+      allow write: if isSignedIn() && request.auth.uid == userId && isValidImage();
+    }
+
+    // Voice messages inside Messenger conversations
+    match /voiceMessages/{conversationId}/{userId}/{allPaths=**} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && request.auth.uid == userId && isValidAudio();
+      allow delete: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+    }
+
+    // Verification identity / supporting documents: strictly owner + admin
+    match /verificationDocs/{userId}/{allPaths=**} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow write: if isSignedIn() && request.auth.uid == userId && isValidVerificationDoc();
+    }
+
+    // Phase 4: Private Memories Vault (strictly owner-only read/write/delete!)
+    match /vault/{userId}/{allPaths=**} {
+      allow read: if isSignedIn() && request.auth.uid == userId;
+      allow write: if isSignedIn() && request.auth.uid == userId && (isValidImage() || isValidVideo());
+      allow delete: if isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Phase 4: Events, Shops, Ads & Community media
+    match /events/{userId}/{allPaths=**} {
+      allow read: if request.auth != null;
+      allow write: if isSignedIn() && request.auth.uid == userId && isValidImage();
+    }
+
+    match /shops/{userId}/{allPaths=**} {
+      allow read: if request.auth != null;
+      allow write: if isSignedIn() && request.auth.uid == userId && isValidImage();
+    }
+
+    match /ads/{userId}/{allPaths=**} {
+      allow read: if request.auth != null;
+      allow write: if isSignedIn() && request.auth.uid == userId && (isValidImage() || isValidVideo());
+    }
+
+    // Phase 4: Support Ticket attachments (strictly owner + admin)
+    match /support/{userId}/{allPaths=**} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow write: if isSignedIn() && request.auth.uid == userId && isValidVerificationDoc();
+    }
+  }
+}
